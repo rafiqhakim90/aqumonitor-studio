@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>AquMonitor Video Studio</title>
+<link rel="icon" type="image/png" href="icon.png">
+<script>
+// The service worker lets the CPU version use every core. It needs one reload on the first visit.
+if ("serviceWorker" in navigator && !crossOriginIsolated) {
+  navigator.serviceWorker.register("sw.js");
+  navigator.serviceWorker.ready.then(() => {
+    let done = true;
+    try { done = sessionStorage.isolated; sessionStorage.isolated = 1; } catch {}
+    if (!done && document.body.dataset.state === "start") location.reload();
+  });
+}
+</script>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: #020617; color: #e2e8f0; font: 16px/1.5 system-ui, sans-serif; }
+[hidden] { display: none !important; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 16px 24px; }
+header img { flex: none; }
+header h1 { margin: 0; padding-left: 16px; border-left: 1px solid #334155; font-size: 18px; font-weight: 500; color: #cbd5e1; }
+main { max-width: 1100px; margin: 0 auto; padding: 8px 24px 48px; }
+button, .link { min-height: 44px; padding: 10px 18px; border-radius: 8px; border: 1px solid #334155; background: none; color: #e2e8f0; font: inherit; font-weight: 600; cursor: pointer; }
+button:hover { background: #1e293b; }
+button.main { background: #06b6d4; border-color: #06b6d4; color: #020617; }
+button.main:hover { background: #22d3ee; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid #22d3ee; outline-offset: 2px; }
+a { color: #67e8f9; }
+#drop { border: 2px dashed #334155; border-radius: 16px; padding: clamp(40px, 10vw, 96px) 24px; text-align: center; }
+.drag #drop { border-color: #22d3ee; background: #0c1a30; }
+#drop h2 { margin: 0 0 8px; font-size: clamp(24px, 4vw, 34px); line-height: 1.15; color: #fff; text-wrap: balance; }
+#drop p { max-width: 52ch; margin: 0 auto 24px; color: #94a3b8; }
+#stage { position: relative; margin: 0 auto; width: min(100%, calc(66vh * var(--ratio, 1.78))); background: #000; border-radius: 12px; overflow: hidden; }
+#stage video, #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#overlay { pointer-events: none; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 16px; }
+.row > :last-child { margin-left: auto; }
+#status { flex: 1; min-width: 220px; margin: 0; color: #cbd5e1; font-variant-numeric: tabular-nums; }
+progress { width: 100%; height: 8px; margin-top: 14px; accent-color: #22d3ee; }
+.count b { font-size: 34px; line-height: 1; color: #67e8f9; margin-left: 8px; vertical-align: -4px; font-variant-numeric: tabular-nums; }
+label { display: flex; align-items: center; gap: 10px; color: #cbd5e1; min-height: 44px; }
+input[type=range], input[type=checkbox] { accent-color: #22d3ee; }
+input[type=range] { width: 160px; }
+input[type=checkbox] { width: 18px; height: 18px; }
+#confValue { font-variant-numeric: tabular-nums; }
+#error { margin: 0 0 16px; padding: 12px 16px; border: 1px solid #b45309; border-radius: 8px; background: #451a03; color: #fde68a; }
+.hint { color: #94a3b8; font-size: 14px; margin: 16px 0 0; }
+#name { overflow-wrap: anywhere; }
+body[data-state=start] #work, body:not([data-state=start]) #drop { display: none; }
+body:not([data-state=busy]):not([data-state=saving]) #progress, body:not([data-state=done]) #result { display: none; }
+body[data-state=busy] video { visibility: hidden; }
+@media (max-width: 600px) {
+  header h1 { padding-left: 0; border: 0; }
+  header, main { padding-inline: 16px; }
+  .row > :last-child { margin-left: 0; }
+  .row button { flex: 1; }
+}
+</style>
+</head>
+<body data-state="start">
+<header>
+  <img src="logo.png" alt="AquFish" width="134" height="40">
+  <h1>AquMonitor Video Studio</h1>
+</header>
+<main>
+  <p id="error" role="alert" hidden></p>
+  <input id="file" type="file" accept="video/*,.mkv" hidden>
+  <section id="drop">
+    <h2>Add fish boxes to your video</h2>
+    <p>Choose a video from this phone or computer. It stays on your device and is not uploaded anywhere.</p>
+    <button id="choose" class="main">Choose video</button>
+  </section>
+  <section id="work">
+    <div id="stage"><video id="video" controls loop muted playsinline></video><canvas id="overlay"></canvas></div>
+    <div id="progress">
+      <progress id="bar" max="1" value="0"></progress>
+      <div class="row"><p id="status" role="status"></p><button id="cancel">Cancel</button></div>
+      <p class="hint">Keep this page open and in front until it finishes.</p>
+    </div>
+    <div id="result">
+      <div class="row">
+        <span class="count">Most fish at once <b id="count">0</b></span>
+        <label>Confidence <input id="conf" type="range" min="0.10" max="0.90" step="0.05" value="0.25"> <span id="confValue"></span></label>
+        <label><input id="labels" type="checkbox" checked> Show numbers and scores</label>
+      </div>
+      <div class="row">
+        <span id="name"></span>
+        <span class="row" style="margin-top:0"><button id="another">Choose another</button><button id="save" class="main">Save video</button></span>
+      </div>
+      <p id="savedNote" role="status" hidden><span id="savedText"></span> <a id="download">Download it again</a></p>
+    </div>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

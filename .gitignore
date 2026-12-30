@@ -1,0 +1,3 @@
+dist/
+*.pth
+*.onnx
